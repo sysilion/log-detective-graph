@@ -1,0 +1,5 @@
+{
+  "google": {"key": "paste a Gemini API key here (free: https://aistudio.google.com/apikey)"},
+  "groq": {"key": ""},
+  "openai": {"key": "", "base_url": "https://api.openai.com/v1", "model": "gpt-5-mini"}
+}

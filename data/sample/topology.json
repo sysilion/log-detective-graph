@@ -1,0 +1,197 @@
+{
+ "services": [
+  {
+   "name": "api-gateway",
+   "team": "edge",
+   "tier": 1,
+   "repo": "shop/api-gateway"
+  },
+  {
+   "name": "checkout",
+   "team": "orders",
+   "tier": 1,
+   "repo": "shop/checkout-service"
+  },
+  {
+   "name": "payment",
+   "team": "payments",
+   "tier": 1,
+   "repo": "shop/payment-service"
+  },
+  {
+   "name": "inventory",
+   "team": "orders",
+   "tier": 2,
+   "repo": "shop/inventory-service"
+  },
+  {
+   "name": "order-worker",
+   "team": "orders",
+   "tier": 2,
+   "repo": "shop/order-worker"
+  },
+  {
+   "name": "notification",
+   "team": "growth",
+   "tier": 3,
+   "repo": "shop/notification-service"
+  },
+  {
+   "name": "catalog",
+   "team": "growth",
+   "tier": 2,
+   "repo": "shop/catalog-service"
+  },
+  {
+   "name": "auth",
+   "team": "edge",
+   "tier": 1,
+   "repo": "shop/auth-service"
+  }
+ ],
+ "resources": [
+  {
+   "name": "payment-db",
+   "kind": "postgres"
+  },
+  {
+   "name": "redis-cache",
+   "kind": "redis"
+  },
+  {
+   "name": "kafka:orders",
+   "kind": "kafka-topic"
+  },
+  {
+   "name": "acme-pay",
+   "kind": "external-api"
+  }
+ ],
+ "calls": [
+  [
+   "api-gateway",
+   "checkout"
+  ],
+  [
+   "api-gateway",
+   "catalog"
+  ],
+  [
+   "api-gateway",
+   "auth"
+  ],
+  [
+   "checkout",
+   "payment"
+  ],
+  [
+   "checkout",
+   "inventory"
+  ],
+  [
+   "order-worker",
+   "payment"
+  ],
+  [
+   "order-worker",
+   "notification"
+  ],
+  [
+   "catalog",
+   "inventory"
+  ]
+ ],
+ "uses": [
+  [
+   "payment",
+   "payment-db"
+  ],
+  [
+   "payment",
+   "acme-pay"
+  ],
+  [
+   "inventory",
+   "redis-cache"
+  ],
+  [
+   "catalog",
+   "redis-cache"
+  ],
+  [
+   "checkout",
+   "kafka:orders"
+  ],
+  [
+   "order-worker",
+   "kafka:orders"
+  ]
+ ],
+ "hosts": [
+  {
+   "name": "prod-app-01",
+   "zone": "zone-a"
+  },
+  {
+   "name": "prod-app-02",
+   "zone": "zone-b"
+  },
+  {
+   "name": "prod-app-03",
+   "zone": "zone-a"
+  },
+  {
+   "name": "prod-app-04",
+   "zone": "zone-b"
+  },
+  {
+   "name": "prod-app-05",
+   "zone": "zone-a"
+  },
+  {
+   "name": "prod-app-06",
+   "zone": "zone-b"
+  },
+  {
+   "name": "prod-app-07",
+   "zone": "zone-a"
+  },
+  {
+   "name": "prod-app-08",
+   "zone": "zone-b"
+  }
+ ],
+ "placement": {
+  "api-gateway": [
+   "prod-app-01",
+   "prod-app-02"
+  ],
+  "checkout": [
+   "prod-app-01",
+   "prod-app-02",
+   "prod-app-03"
+  ],
+  "payment": [
+   "prod-app-03",
+   "prod-app-04",
+   "prod-app-05",
+   "prod-app-06"
+  ],
+  "inventory": [
+   "prod-app-05",
+   "prod-app-06"
+  ],
+  "order-worker": [
+   "prod-app-07"
+  ],
+  "notification": [
+   "prod-app-08"
+  ],
+  "catalog": [
+   "prod-app-07"
+  ],
+  "auth": [
+   "prod-app-08"
+  ]
+ }
+}

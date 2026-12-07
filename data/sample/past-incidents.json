@@ -1,0 +1,32 @@
+[
+ {
+  "id": "INC-2026-0914",
+  "title": "Order capture failures after payment request validation change",
+  "date": "2026-09-14",
+  "service": "payment",
+  "severity": "SEV2",
+  "summary": "payment v2.11.0 tightened request validation and rejected capture requests from order-worker that used the old idempotency key format; order-worker retried and filled the DLQ.",
+  "resolution": "Rolled back payment to v2.10.4. Follow-up: contract test between payment and its callers for idempotency key formats.",
+  "signature_hint": "IdempotencyKeyFormatException idempotency key is not valid"
+ },
+ {
+  "id": "INC-2026-1027",
+  "title": "Chronic redis connection resets on inventory",
+  "date": "2026-10-27",
+  "service": "inventory",
+  "severity": "SEV4",
+  "summary": "redis-cache closes idle connections after 300s; the inventory pool reconnects. RedisConnectionResetException is logged but requests succeed on retry.",
+  "resolution": "Known and harmless. Ticket OPS-311 tracks lowering the log level.",
+  "signature_hint": "RedisConnectionResetException Connection reset by peer redis-cache"
+ },
+ {
+  "id": "INC-2026-1102",
+  "title": "Checkout latency from a slow acme-pay region",
+  "date": "2026-11-02",
+  "service": "checkout",
+  "severity": "SEV3",
+  "summary": "acme-pay eu-west degraded; checkout timed out waiting for payment authorizations.",
+  "resolution": "acme-pay fixed it on their side; we added a status-page check to the runbook.",
+  "signature_hint": "UpstreamTimeoutException payment timed out acme-pay latency"
+ }
+]

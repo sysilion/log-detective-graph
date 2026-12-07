@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+auth.json
+*.auth-token
+.pytest_cache/
+out/
+demo/out/
+demo/node_modules/
+.DS_Store

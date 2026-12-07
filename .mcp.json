@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "incidents": {
+      "command": "relate",
+      "args": ["serve", "--mcp", "stdio", "--database", "store/incidents.rl", "--read-only"]
+    }
+  }
+}

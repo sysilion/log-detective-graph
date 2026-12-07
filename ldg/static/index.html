@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>log-detective-graph</title>
+<script src="vis-network.min.js"></script>
+<style>
+:root {
+  --bg: #0f1115; --panel: #161a21; --panel2: #1c212a; --line: #2a303b; --text: #e6e8ec; --muted: #9aa3b2;
+  --accent: #4c8eda; --ok: #30a46c; --bad: #e5484d; --warn: #f5a524; --deploy: #8e4ec6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0; letter-spacing: .2px; }
+header h1 span { color: var(--muted); font-weight: 400; }
+.chip { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.chip b { color: var(--text); font-weight: 600; }
+.grow { flex: 1; }
+#askbar { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+#askbar input, #askbar select, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+#q { flex: 1; min-width: 260px; }
+button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:hover { filter: brightness(1.15); }
+button:disabled { opacity: .5; cursor: wait; }
+main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); height: calc(100% - 106px); }
+#graphwrap { position: relative; border-right: 1px solid var(--line); min-height: 400px; }
+#graph { position: absolute; inset: 0; }
+#legend { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 70%; pointer-events: none; }
+#legend span { font-size: 11px; background: rgba(22,26,33,.85); border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; }
+#legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+#hint { position: absolute; right: 10px; top: 10px; font-size: 12px; color: var(--muted); background: rgba(22,26,33,.85); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+#props { position: absolute; right: 10px; bottom: 10px; width: min(380px, 60%); max-height: 45%; overflow: auto; background: rgba(22,26,33,.95);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 12px; display: none; }
+#props h3 { margin: 0 0 6px; font-size: 13px; }
+#props table { border-collapse: collapse; width: 100%; }
+#props td { border-top: 1px solid var(--line); padding: 3px 4px; vertical-align: top; word-break: break-word; }
+#props td:first-child { color: var(--muted); width: 32%; }
+aside { display: flex; flex-direction: column; min-height: 0; }
+nav { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto; }
+nav button { border: none; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); padding: 8px 10px; white-space: nowrap; }
+nav button.on { background: var(--panel2); color: var(--text); }
+.tab { display: none; padding: 14px 16px; overflow: auto; flex: 1; }
+.tab.on { display: block; }
+.verdict { border-left: 3px solid var(--ok); background: var(--panel2); padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; }
+.verdict.flat { border-left-color: var(--warn); }
+.answer h1, .answer h2, .answer h3 { font-size: 14px; margin: 14px 0 6px; }
+.answer ul { padding-left: 18px; margin: 6px 0; }
+.answer code, .mono, td.mono { font-family: var(--mono); font-size: 12px; }
+.answer code { background: var(--panel2); padding: 1px 4px; border-radius: 4px; }
+.tools { font-size: 12px; color: var(--muted); margin: 6px 0 12px; }
+.tools span { font-family: var(--mono); background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; margin-right: 4px; display: inline-block; margin-bottom: 3px; }
+ul.find { padding-left: 18px; } ul.find li { margin-bottom: 6px; }
+.step { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; background: var(--panel); }
+.step summary { cursor: pointer; padding: 7px 10px; font-size: 13px; }
+.step summary small { color: var(--muted); }
+.step pre { margin: 0; padding: 8px 10px; background: #0b0d11; color: #f5c97a; font: 12px/1.4 var(--mono); white-space: pre-wrap; border-top: 1px solid var(--line); }
+.rows { overflow-x: auto; }
+table.grid { border-collapse: collapse; font-size: 12px; width: 100%; }
+table.grid th, table.grid td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+table.grid th { color: var(--muted); font-weight: 500; }
+.tl { list-style: none; padding: 0; margin: 0; position: relative; }
+.tl li { display: grid; grid-template-columns: 76px 14px 1fr; gap: 8px; align-items: start; padding: 5px 0; }
+.tl .t { font-family: var(--mono); color: var(--muted); font-size: 12px; }
+.tl .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
+.k-deploy .dot { background: var(--deploy); } .k-error .dot { background: var(--bad); } .k-alert .dot { background: #ff2d55; box-shadow: 0 0 0 3px rgba(255,45,85,.25); }
+.k-other-deploy .dot { background: #555; } .k-other-deploy { color: var(--muted); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.card h3 { margin: 0 0 8px; font-size: 13px; }
+.muted { color: var(--muted); }
+.err { color: var(--bad); white-space: pre-wrap; }
+.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+textarea { width: 100%; min-height: 110px; font: 12px/1.4 var(--mono); }
+.examples button { font-size: 12px; padding: 4px 8px; margin: 0 4px 6px 0; }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; }
+  #graphwrap { border-right: none; border-bottom: 1px solid var(--line); }
+  .cols { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔎 log-detective-graph <span>· incident evidence as a Relate graph</span></h1>
+  <div class="grow"></div>
+  <span class="chip" id="storechip">store …</span>
+  <span class="chip" id="llmchip">LLM …</span>
+</header>
+<div id="askbar">
+  <input id="q" value="Why is checkout failing at 14:05 on Dec 3? What else is affected?" aria-label="question">
+  <button class="primary" id="askbtn">Ask</button>
+  <select id="svc" aria-label="service"></select>
+  <input id="at" value="2026-12-03 14:05" size="16" aria-label="alert time (UTC)" title="alert time, UTC"><span class="chip" style="align-self:center">UTC</span>
+  <button id="invbtn" title="Graph-only investigation, no LLM">Investigate</button>
+  <button id="cmpbtn" title="What a flat log search finds for the same question">Flat search vs graph</button>
+  <button id="savebtn" title="Write the conclusion back into the store as an Investigation node">Save to graph</button>
+</div>
+<main>
+  <section id="graphwrap">
+    <div id="graph"></div>
+    <div id="hint">click a node for properties · double-click to expand its neighbours</div>
+    <div id="legend"></div>
+    <div id="props"></div>
+  </section>
+  <aside>
+    <nav>
+      <button data-tab="answer" class="on">Answer</button>
+      <button data-tab="steps">Graph steps (Cypher)</button>
+      <button data-tab="timeline">Timeline</button>
+      <button data-tab="flat">Flat search</button>
+      <button data-tab="console">Cypher console</button>
+      <button data-tab="memory">Memory</button>
+    </nav>
+    <div class="tab on" id="tab-answer"><p class="muted">Ask a question, or press <b>Investigate</b> for the graph-only walk (works without an LLM key).</p></div>
+    <div class="tab" id="tab-steps"><p class="muted">The Cypher statements behind the last answer appear here.</p></div>
+    <div class="tab" id="tab-timeline"></div>
+    <div class="tab" id="tab-flat"><p class="muted">Press <b>Flat search vs graph</b>.</p></div>
+    <div class="tab" id="tab-console">
+      <div class="examples">
+        <button data-q="MATCH p = (root:ErrorSignature)-[:CAUSES]->+(s:ErrorSignature) RETURN p">error propagation (CAUSES)</button>
+        <button data-q="MATCH p = (s:ErrorSignature)-[:STARTED_AFTER]->(d:Deploy)-[:FROM_BUILD]->(b:Build)-[:INCLUDES]->(c:Commit)-[:TOUCHES]->(f:File) RETURN p">errors → deploy → build → commit → file</button>
+        <button data-q="MATCH p = (c:Service)-[:CALLS]->+(:Service {name: 'payment'}) RETURN p">who depends on payment</button>
+        <button data-q="MATCH p = (s:ErrorSignature)-[:RESEMBLES]->(i:Incident) RETURN p">resembles past incidents</button>
+        <button data-q="MATCH p = (inv:Investigation)-[]->(x) RETURN p">saved investigations</button>
+        <button data-q="MATCH (h:Host)<-[:SEEN_ON]-(s:ErrorSignature) RETURN h.name AS host, collect(s.error_type) AS errors ORDER BY host">errors per host (table)</button>
+      </div>
+      <textarea id="cy">MATCH p = (root:ErrorSignature)-[:CAUSES]->+(s:ErrorSignature) RETURN p</textarea>
+      <p><button class="primary" id="runcy">Run (read-only)</button> <span class="muted">Results that contain nodes, relationships or paths are drawn on the graph.</span></p>
+      <div id="cyout"></div>
+    </div>
+    <div class="tab" id="tab-memory"></div>
+  </aside>
+</main>
+<script>
+const COLORS = { Service: '#4c8eda', Host: '#7d8796', Resource: '#0ea5e9', Repo: '#64748b', Release: '#3e63dd',
+  Build: '#a78bfa', Deploy: '#8e4ec6', Commit: '#f5a524', File: '#c8a27a', Person: '#12a594',
+  ErrorSignature: '#e5484d', LogEvent: '#9aa3b2', Trace: '#475569', Incident: '#f76b15', Investigation: '#30a46c' };
+const EDGE_STYLE = { CAUSES: { color: '#e5484d', width: 4 }, STARTED_AFTER: { color: '#b07de0', width: 3, dashes: true },
+  STOPPED_AFTER: { color: '#30a46c', width: 2, dashes: true }, RESEMBLES: { color: '#f76b15', width: 2, dashes: [2, 4] },
+  CALLS: { color: '#3b5b86', width: 1.5 }, ROLLED_OUT: { color: '#6d5fc0', width: 2 }, REPLACED: { color: '#555', width: 1, dashes: true } };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nodes = new vis.DataSet(), edges = new vis.DataSet();
+const net = new vis.Network($('#graph'), { nodes, edges }, {
+  nodes: { shape: 'dot', size: 14, font: { color: '#e6e8ec', size: 12, multi: false, strokeWidth: 3, strokeColor: '#0f1115' }, borderWidth: 2 },
+  edges: { arrows: { to: { enabled: true, scaleFactor: .5 } }, color: { color: '#3a4250', highlight: '#9aa3b2' },
+    font: { color: '#9aa3b2', size: 9, strokeWidth: 3, strokeColor: '#0f1115', align: 'middle' }, smooth: { type: 'continuous' } },
+  physics: { solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -60, springLength: 110, avoidOverlap: .4 }, stabilization: { iterations: 250 } },
+  interaction: { hover: true, tooltipDelay: 150 } });
+const legend = Object.entries(COLORS).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join('');
+$('#legend').innerHTML = legend;
+
+function drawGraph(g, replace = true) {
+  if (replace) { nodes.clear(); edges.clear(); }
+  const have = new Set(nodes.getIds());
+  nodes.update(g.nodes.map(n => {
+    const col = COLORS[n.label] || '#888';
+    return { id: n.id, label: n.caption, title: `${n.label}: ${n.key}`, raw: n,
+      size: n.hot ? 22 : (n.label === 'Service' ? 16 : 12),
+      color: { background: n.dim ? '#2a303b' : col, border: n.hot ? '#ffffff' : (n.dim ? '#555' : col),
+               highlight: { background: col, border: '#fff' } },
+      borderWidth: n.hot ? 3 : 1, shapeProperties: { borderDashes: n.dim ? [4, 3] : false },
+      font: { color: n.dim ? '#6b7280' : '#e6e8ec' } };
+  }));
+  edges.update(g.edges.map(e => ({ id: e.id, from: e.from, to: e.to, label: e.type,
+    title: e.type + (Object.keys(e.props).length ? ' ' + JSON.stringify(e.props) : ''), ...(EDGE_STYLE[e.type] || {}) })));
+  if (replace) setTimeout(() => net.fit({ animation: { duration: 500 } }), 300);
+}
+net.on('click', p => {
+  const box = $('#props');
+  if (!p.nodes.length) { box.style.display = 'none'; return; }
+  const n = nodes.get(p.nodes[0]).raw;
+  box.innerHTML = `<h3><span style="color:${COLORS[n.label]}">●</span> ${esc(n.label)} <span class="muted mono">${esc(n.key)}</span></h3><table>` +
+    Object.entries(n.props).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="mono">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</td></tr>`).join('') + '</table>';
+  box.style.display = 'block';
+});
+net.on('doubleClick', async p => {
+  if (!p.nodes.length) return;
+  const g = await post('/api/expand', { id: p.nodes[0], events: nodes.get(p.nodes[0]).raw.label === 'Trace' });
+  if (!g.error) drawGraph(g, false);
+});
+
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+function tab(name) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + name));
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+function busy(el, msg) { el.innerHTML = `<p class="muted"><span class="spinner"></span>${esc(msg)}</p>`; }
+function md(s) {  // tiny markdown: headings, bold, code, lists, paragraphs
+  const lines = esc(s).split('\n'); let html = '', inList = false;
+  const inline = t => t.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*([^*]+)\*(?=\W|$)/g, '$1<i>$2</i>');
+  for (const l of lines) {
+    const li = l.match(/^\s*[-*•]\s+(.*)/);
+    if (li) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${inline(li[1])}</li>`; continue; }
+    if (inList) { html += '</ul>'; inList = false; }
+    const h = l.match(/^#{1,4}\s+(.*)/);
+    if (h) html += `<h3>${inline(h[1])}</h3>`; else if (l.trim()) html += `<p>${inline(l)}</p>`;
+  }
+  return html + (inList ? '</ul>' : '');
+}
+function table(rows) {
+  if (!rows || !rows.length) return '<p class="muted">no rows</p>';
+  const cols = Object.keys(rows[0]);
+  return '<div class="rows"><table class="grid"><tr>' + cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>' +
+    rows.map(r => '<tr>' + cols.map(c => `<td class="mono">${esc(typeof r[c] === 'object' ? JSON.stringify(r[c]) : r[c])}</td>`).join('') + '</tr>').join('') + '</table></div>';
+}
+function renderReport(rep, answerHtml) {
+  $('#tab-answer').innerHTML = (answerHtml || `<div class="verdict">${esc(rep.verdict)}</div>`) +
+    `<h3 style="font-size:13px;margin:14px 0 6px">What the graph walk found</h3><ul class="find">` +
+    rep.lines.map(l => `<li>${md(l).replace(/^<p>|<\/p>$/g, '')}</li>`).join('') + '</ul>';
+  $('#tab-steps').innerHTML = `<p class="muted">${rep.steps.length} Cypher statements against <span class="mono">store/incidents.rl</span>. Each one is a hop a flat log index cannot make.</p>` +
+    rep.steps.map(s => `<details class="step"><summary>${esc(s.title)} <small>· ${s.count} rows</small></summary><pre>${esc(s.cypher)}</pre>
+      <div style="padding:6px 10px"><div class="muted mono" style="font-size:11px">params ${esc(JSON.stringify(s.params))}</div>${table(s.rows.slice(0, 10))}</div></details>`).join('');
+  $('#tab-timeline').innerHTML = '<ul class="tl">' + rep.timeline.map(t => `<li class="k-${t.kind}"><span class="t">${esc(t.at)}</span><span class="dot"></span><span>${esc(t.what)}</span></li>`).join('') + '</ul>';
+  drawGraph(rep.graph);
+}
+function lock(on) { document.querySelectorAll('#askbar button').forEach(b => b.disabled = on); }
+function at() { return $('#at').value.trim().replace(' ', 'T') + ':00Z'; }
+
+$('#invbtn').onclick = async () => {
+  lock(true); tab('answer'); busy($('#tab-answer'), 'walking the graph…');
+  const rep = await post('/api/investigate', { service: $('#svc').value, at: at() });
+  lock(false);
+  if (rep.error) return $('#tab-answer').innerHTML = `<p class="err">${esc(rep.error)}</p>`;
+  renderReport(rep);
+};
+$('#askbtn').onclick = async () => {
+  lock(true); tab('answer'); busy($('#tab-answer'), 'the agent is calling graph tools…');
+  const res = await post('/api/ask', { question: $('#q').value });
+  lock(false);
+  if (res.error) return $('#tab-answer').innerHTML = `<p class="err">${esc(res.error)}</p>`;
+  const head = `<div class="tools">answered by <b>${esc(res.llm || 'graph only (no LLM key)')}</b> · tools: ` +
+    res.tool_calls.map(t => `<span>${esc(t.tool)}(${esc(JSON.stringify(t.args).slice(0, 80))})</span>`).join('') + '</div>';
+  const body = `<div class="verdict answer">${md(res.text)}</div>`;
+  if (res.report) renderReport(res.report, head + body); else $('#tab-answer').innerHTML = head + body;
+};
+$('#cmpbtn').onclick = async () => {
+  lock(true); tab('flat'); busy($('#tab-flat'), 'running both…');
+  const [flat, rep] = await Promise.all([post('/api/flat', { service: $('#svc').value, at: at() }),
+                                         post('/api/investigate', { service: $('#svc').value, at: at() })]);
+  lock(false);
+  if (flat.error || rep.error) return $('#tab-flat').innerHTML = `<p class="err">${esc(flat.error || rep.error)}</p>`;
+  renderReport(rep);
+  $('#tab-flat').innerHTML = `<div class="cols"><div class="card"><h3>Flat log search</h3>
+     <div class="mono muted" style="font-size:11px;margin-bottom:8px">${esc(flat.query)}</div>
+     <b>Errors of ${esc($('#svc').value)}</b>${table(flat.service_errors.map(e => ({ count: e.count, message: e.message })))}
+     <b>Top errors, all services</b>${table(flat.top_errors_all_services)}
+     <b>Deploys before the alert</b>${table(flat.recent_deploys)}
+     <div class="verdict flat" style="margin-top:10px">${esc(flat.verdict)}</div></div>
+   <div class="card"><h3>Graph walk in Relate</h3><div class="verdict">${esc(rep.verdict)}</div>
+     <ul class="find">${rep.lines.map(l => `<li>${md(l).replace(/^<p>|<\/p>$/g, '')}</li>`).join('')}</ul></div></div>`;
+};
+$('#savebtn').onclick = async () => {
+  lock(true);
+  const r = await post('/api/save', { service: $('#svc').value, at: at(), question: $('#q').value });
+  lock(false); await meta(); tab('memory');
+  if (r.error) $('#tab-memory').insertAdjacentHTML('afterbegin', `<p class="err">${esc(r.error)}</p>`);
+};
+document.querySelectorAll('.examples button').forEach(b => b.onclick = () => { $('#cy').value = b.dataset.q; $('#runcy').click(); });
+$('#runcy').onclick = async () => {
+  busy($('#cyout'), 'running…');
+  const r = await post('/api/cypher', { query: $('#cy').value });
+  if (r.error) return $('#cyout').innerHTML = `<p class="err">${esc(r.error)}</p>`;
+  $('#cyout').innerHTML = `<p class="muted">${r.rows.length} rows</p>` + (r.graph.nodes.length ? '' : table(r.rows));
+  if (r.graph.nodes.length) drawGraph(r.graph);
+};
+async function meta() {
+  const m = await fetch('/api/meta').then(r => r.json());
+  if (m.error) { $('#storechip').textContent = m.error; return; }
+  const n = m.counts.reduce((a, c) => a + c.n, 0);
+  $('#storechip').innerHTML = `Relate store <b>${esc(m.store)}</b> · ${n} nodes · ${m.rels} rels`;
+  $('#llmchip').innerHTML = m.llm ? `LLM <b>${esc(m.llm)}</b>` : 'LLM <b>none</b> (graph-only answers)';
+  if (!$('#svc').options.length) $('#svc').innerHTML = m.services.map(s => `<option ${s === 'checkout' ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  $('#tab-memory').innerHTML = `<p class="muted">Investigations saved into the graph (<span class="mono">(:Investigation)-[:FOUND_ROOT|BLAMES|SUSPECTS|RULED_OUT]->()</span>). The next investigation that reaches the same root says so.</p>` +
+    (m.investigations.length ? table(m.investigations) : '<p class="muted">none yet: press <b>Save to graph</b></p>') +
+    `<h3 style="font-size:13px">Store contents</h3>` + table(m.counts);
+}
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') $('#askbtn').click(); });
+meta().then(() => $('#invbtn').click());
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+[
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "inventory-deploy #203",
+  "number": 203,
+  "result": "SUCCESS",
+  "timestamp": 1796214240000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/inventory-deploy/203/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "inventory"
+     },
+     {
+      "name": "VERSION",
+      "value": "1.8.0"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-05,prod-app-06"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-02T12:30:00Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/inventory-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "98e8e6f3970bc548a60ce58b5e044df32a33291f",
+      "msg": "Cache SKU stock levels for 30s",
+      "author": {
+       "fullName": "sam.lee"
+      },
+      "timestamp": 1796206980000,
+      "affectedPaths": [
+       "src/main/java/shop/inventory/StockCache.java"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "payment-service-deploy #417",
+  "number": 417,
+  "result": "SUCCESS",
+  "timestamp": 1796223840000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/payment-service-deploy/417/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "payment"
+     },
+     {
+      "name": "VERSION",
+      "value": "2.13.2"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-03,prod-app-04,prod-app-05,prod-app-06"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-02T15:10:00Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/payment-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "722c462c34952307b461a3c053493e31e2e0acd9",
+      "msg": "Log acme-pay request ids",
+      "author": {
+       "fullName": "mira.k"
+      },
+      "timestamp": 1796216580000,
+      "affectedPaths": [
+       "src/main/java/shop/payment/AcmePayClient.java"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "catalog-deploy #88",
+  "number": 88,
+  "result": "SUCCESS",
+  "timestamp": 1796233140000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/catalog-deploy/88/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "catalog"
+     },
+     {
+      "name": "VERSION",
+      "value": "2.2.1"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-07"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-02T17:45:00Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/catalog-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "06694a367378347f43b95a681f366996ce6bed25",
+      "msg": "Fix image URL for sold-out items",
+      "author": {
+       "fullName": "jordan.p"
+      },
+      "timestamp": 1796225880000,
+      "affectedPaths": [
+       "src/catalog/images.py"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "checkout-deploy #989",
+  "number": 989,
+  "result": "SUCCESS",
+  "timestamp": 1796289240000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/checkout-deploy/989/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "checkout"
+     },
+     {
+      "name": "VERSION",
+      "value": "5.1.0"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-01,prod-app-02,prod-app-03"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-03T09:20:00Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/checkout-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "41e2c99244f9f1ba43071def7ca640cc1be913a6",
+      "msg": "Show delivery estimate on the review step",
+      "author": {
+       "fullName": "jordan.p"
+      },
+      "timestamp": 1796281980000,
+      "affectedPaths": [
+       "src/checkout/review.ts"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "payment-service-deploy #418",
+  "number": 418,
+  "result": "SUCCESS",
+  "timestamp": 1796304920000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/payment-service-deploy/418/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "payment"
+     },
+     {
+      "name": "VERSION",
+      "value": "2.14.0"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-05,prod-app-06"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-03T13:41:20Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/payment-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "2dceac6b1f2866ee3f6c7be98977295666fae976",
+      "msg": "Upgrade acme-pay SDK to 5.0 (built-in retries)",
+      "author": {
+       "fullName": "mira.k"
+      },
+      "timestamp": 1796297660000,
+      "affectedPaths": [
+       "build.gradle",
+       "src/main/java/shop/payment/AcmePayClient.java"
+      ]
+     },
+     {
+      "commitId": "e5ae26b10e6fbc647eba09cf2171ded8a575c917",
+      "msg": "Validate idempotency keys strictly: UUIDv7 only",
+      "author": {
+       "fullName": "mira.k"
+      },
+      "timestamp": 1796297240000,
+      "affectedPaths": [
+       "src/main/java/shop/payment/IdempotencyValidator.java",
+       "src/test/java/shop/payment/IdempotencyValidatorTest.java"
+      ]
+     },
+     {
+      "commitId": "0bb5e4810e54e78f8f257dc2ae11fa4f73d164fc",
+      "msg": "Fix typo in README",
+      "author": {
+       "fullName": "dev-bot"
+      },
+      "timestamp": 1796296820000,
+      "affectedPaths": [
+       "README.md"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "notification-deploy #77",
+  "number": 77,
+  "result": "SUCCESS",
+  "timestamp": 1796305930000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/notification-deploy/77/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "notification"
+     },
+     {
+      "name": "VERSION",
+      "value": "3.2.0"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-08"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-03T13:58:10Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/notification-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "42c5f6707c6f32587efb15565f7f0c758d4a1b4c",
+      "msg": "New order-shipped email template",
+      "author": {
+       "fullName": "sam.lee"
+      },
+      "timestamp": 1796298670000,
+      "affectedPaths": [
+       "templates/order_shipped.html",
+       "src/notify/render.py"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "fullDisplayName": "payment-service-deploy #419",
+  "number": 419,
+  "result": "SUCCESS",
+  "timestamp": 1796307940000,
+  "duration": 360000,
+  "url": "https://jenkins.example.invalid/job/payment-service-deploy/419/",
+  "actions": [
+   {
+    "_class": "hudson.model.ParametersAction",
+    "parameters": [
+     {
+      "name": "SERVICE",
+      "value": "payment"
+     },
+     {
+      "name": "VERSION",
+      "value": "2.13.2"
+     },
+     {
+      "name": "TARGET_HOSTS",
+      "value": "prod-app-05,prod-app-06"
+     },
+     {
+      "name": "ENV",
+      "value": "prod"
+     },
+     {
+      "name": "DEPLOYED_AT",
+      "value": "2026-12-03T14:31:40Z"
+     }
+    ]
+   },
+   {
+    "_class": "hudson.plugins.git.util.BuildData",
+    "remoteUrls": [
+     "https://git.example.invalid/shop/payment-service.git"
+    ]
+   }
+  ],
+  "changeSets": [
+   {
+    "kind": "git",
+    "items": [
+     {
+      "commitId": "1631f5f6f372ed5d1a29dd6dadacce8c500a42ec",
+      "msg": "Rollback canary to 2.13.2",
+      "author": {
+       "fullName": "ops-bot"
+      },
+      "timestamp": 1796300680000,
+      "affectedPaths": []
+     }
+    ]
+   }
+  ]
+ }
+]
