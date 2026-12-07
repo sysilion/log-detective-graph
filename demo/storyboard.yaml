@@ -1,0 +1,204 @@
+# Demo video for log-detective-graph, built with demo-video-kit (https://github.com/sysilion/demo-video-kit):
+#   cd demo && dvk build
+# Needs the project's .venv (pip install -e .) and, for the "Ask" scene, a Gemini key in ../auth.json.
+title: log-detective-graph
+name: log-detective-graph
+lang: en
+style: dev
+length: 112s
+
+voice:
+  backend: edge
+  en: { voice: en-US-AndrewNeural }
+  fallback: say
+
+theme: { preset: dark, accent: "#e5484d", accent2: "#4c8eda" }
+transition: { type: fade, duration: 0.4 }
+badge: "recorded locally · real Relate store · Gemini free tier"
+pronounce:
+  log-detective-graph: log detective graph
+  "#418": "four eighteen"
+  "#419": "four nineteen"
+  ldg: L D G
+  MCP: M C P
+  Cypher: cypher
+  UUIDv7: UUID v7
+
+baseUrl: http://127.0.0.1:8799
+env:
+  DO_NOT_TRACK: "1"
+  RELATE_TELEMETRY: "0"
+setup:
+  - start: .venv/bin/ldg serve --port 8799
+    name: ldg serve
+    cwd: ..
+    wait: http://127.0.0.1:8799/api/meta
+
+outputs:
+  formats: [16x9]
+  gif: { scene: graph, duration: 10 }
+check:
+  forbid: ["/AIza[0-9A-Za-z_-]{20,}/", "/gsk_[0-9A-Za-z]{20,}/"]
+  expect: [log-detective-graph, Relate]
+
+scenes:
+  - id: hook
+    type: card
+    chapter: The problem
+    kicker: "14:05 UTC · on-call"
+    title: "Checkout is *failing.* Why?"
+    subtitle: The evidence is in five places. **Logs**, **Jenkins**, **git**, the service map, and old postmortems.
+    narration:
+      - "Five past two. The alert says: checkout is failing."
+      - "The evidence is spread across logs, Jenkins, git, and last quarter's postmortems."
+
+  - id: title
+    type: card
+    chapter: false
+    kicker: Relate by Neo4j Hackathon
+    title: 🔎 log-detective-graph
+    subtitle: Incident evidence as one **Relate** graph. An agent walks it from the alert to the commit behind it.
+    narration: "log-detective-graph loads all of it into one Relate graph, and walks it."
+
+  - id: flat
+    type: browser
+    chapter: Flat search vs graph
+    url: "{{base}}/"
+    zoomPage: 1.4
+    actions:
+      - waitFor: "#tab-answer .verdict"
+        timeout: 30
+      - click: "#cmpbtn"
+      - waitFor: "#tab-flat .card"
+        timeout: 30
+      - highlight: "#tab-flat .card:first-child"
+        label: flat log search
+      - cue: 1
+      - highlight: "#flat-deploys"
+        label: the nearest deploy is the wrong one
+      - cue: 2
+      - clear
+      - highlight: "#tab-flat .card:nth-child(2)"
+        label: graph walk in Relate
+        key: true
+      - pause: 1
+    narration:
+      - "First, what a flat log search gives you. Three services tie at sixty four errors."
+      - "And the nearest deploy before the alert is the notification service. The wrong suspect."
+      - "The graph walk names payment's canary deploy, the commit, what else broke, and the rollback."
+
+  - id: how
+    type: diagram
+    chapter: How it works
+    title: One Relate file, derived edges
+    nodes:
+      - { id: logs, label: Logs, sub: "Elasticsearch", icon: "📜", x: 0.04, y: 0.12, cue: 0 }
+      - { id: ci, label: "Jenkins · git", sub: "builds, commits", icon: "🛠", x: 0.04, y: 0.5, cue: 0 }
+      - { id: pm, label: Postmortems, sub: "past incidents", icon: "📚", x: 0.04, y: 0.88, cue: 0 }
+      - { id: rl, label: "incidents.rl", sub: "one Relate file", icon: "🕸", x: 0.35, y: 0.5, cue: 1 }
+      - { id: d1, label: "CAUSES", sub: "shared traces", x: 0.66, y: 0.12, cue: 2 }
+      - { id: d2, label: "STARTED_AFTER", sub: "deploy → error", x: 0.66, y: 0.5, cue: 2 }
+      - { id: d3, label: "RESEMBLES", sub: "vector search", x: 0.66, y: 0.88, cue: 3 }
+      - { id: agent, label: "Agent", sub: "Cypher + LLM", icon: "🔎", x: 0.96, y: 0.5, cue: 4 }
+    edges: ["logs -> rl", "ci -> rl", "pm -> rl", "rl -> d1", "rl -> d2", "rl -> d3", "d1 -> agent", "d2 -> agent", "d3 -> agent"]
+    narration:
+      - "Logs, Jenkins builds, commits, topology and postmortems go into a single Relate file."
+      - "Then Cypher derives what a log index doesn't have."
+      - "Which error caused which, through shared traces. Which deploy each error started after."
+      - "And which past incident it resembles, by vector search."
+      - "The agent walks those edges."
+
+  - id: graph
+    type: browser
+    chapter: The investigation
+    priority: 9
+    required: true
+    url: "{{base}}/"
+    zoomPage: 1.4
+    actions:
+      - waitFor: "#tab-answer .verdict"
+        timeout: 30
+      - pause: 1.5
+      - highlight: "#tab-answer .verdict"
+        label: no LLM needed
+      - cue: 1
+      - clear
+      - spotlight: "#graphwrap"
+        key: true
+      - cue: 2
+      - clear
+      - eval: "selectByKey('e5ae26b')"
+      - pause: 0.8
+      - highlight: "#props"
+        label: suspect commit
+      - cue: 3
+      - clear
+      - click: "nav button[data-tab=steps]"
+      - click: "#tab-steps details.step:nth-of-type(2) summary"
+      - highlight: "#tab-steps details.step:nth-of-type(2)"
+        label: every hop is Cypher
+      - cue: 4
+      - clear
+      - click: "nav button[data-tab=timeline]"
+      - highlight: "#tab-timeline .tl"
+        label: deploy → errors → rollback
+      - pause: 1
+    narration:
+      - "Press investigate. Sixteen Cypher statements, no LLM, no API key."
+      - "The red path is the error moving through shared traces: payment first, then checkout, then the gateway."
+      - "It began forty six seconds after deploy four eighteen, only on the canary hosts. The suspect commit made the idempotency key validator strict."
+      - "Every hop is a Cypher query you can read and rerun."
+      - "And the timeline ends with the rollback that stopped it."
+
+  - id: ask
+    type: browser
+    chapter: Ask the agent
+    url: "{{base}}/"
+    zoomPage: 1.4
+    actions:
+      - waitFor: "#tab-answer .verdict"
+        timeout: 30
+      - eval: "document.querySelector('#q').value = ''"
+      - click: "#q"
+      - type: "Why are orders ending up in the DLQ?"
+      - click: "#askbtn"
+      - waitFor: "#tab-answer .tools"
+        timeout: 90
+      - cue: 1
+      - highlight: "#tab-answer .tools"
+        label: graph tools the LLM called
+      - cue: 2
+      - clear
+      - highlight: "#tab-answer .verdict.answer"
+        label: answer from graph evidence
+        key: true
+      - pause: 1
+    narration:
+      - "Or ask in plain language. Why are orders ending up in the dead letter queue?"
+      - "A free Gemini model calls the graph tools: full text search, then hops through the graph."
+      - "Same root cause, reached from a different symptom: order-worker's captures failed because of the same payment deploy."
+
+  - id: cli
+    type: terminal
+    priority: 7
+    required: true
+    chapter: One file
+    title: relate CLI — zsh
+    prompt: "~ $"
+    typeDelay: 12
+    steps:
+      - cmd: relate --load https://github.com/sysilion/log-detective-graph/raw/main/store/incidents.rl "MATCH (s:ErrorSignature)-[x:STARTED_AFTER]->(d:Deploy) RETURN s.error_type, x.gap_s, d.id"
+        exec: ~/.local/bin/relate --load https://github.com/sysilion/log-detective-graph/raw/main/store/incidents.rl --mode table "MATCH (s:ErrorSignature)-[x:STARTED_AFTER]->(d:Deploy) RETURN s.error_type, x.gap_s, d.id" 2>/dev/null
+        env: { DO_NOT_TRACK: "1" }
+    narration:
+      - "The whole dossier is one file in the repo."
+      - "Query it with the relate CLI, even straight from GitHub, or hand it to any agent over M C P."
+
+  - id: outro
+    type: card
+    align: center
+    chapter: Try it
+    kicker: MIT · Relate 1.5 · works without an API key
+    title: github.com/sysilion/log-detective-graph
+    subtitle: "`pip install -e .` · `ldg compare` · `ldg serve`"
+    narration: "Clone it, run ldg serve, and see the graph. No key needed."

@@ -184,6 +184,11 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--port", type=int, default=8765)
     s.set_defaults(fn=cmd_serve)
 
+    for stream in (sys.stdout, sys.stderr):  # a Windows console without UTF-8 must not crash on emoji / box chars
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     a = p.parse_args(argv)
     if a.store:
         os.environ["LDG_STORE"] = a.store

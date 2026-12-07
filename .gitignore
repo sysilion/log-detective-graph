@@ -8,3 +8,4 @@ out/
 demo/out/
 demo/node_modules/
 .DS_Store
+demo/.dvk-cache/

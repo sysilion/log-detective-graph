@@ -313,7 +313,7 @@ def investigate(service: str, at: datetime, question: str = "", window_min: int 
     blame = rep.found.get("build")
     err_tmpl = first_err[0]["template"] if first_err else walk[0]["root_template"]
     err_type = (first_err[0]["id"] if first_err else root_id).split(":")[1]
-    detail = err_tmpl.rsplit(": ", 1)[-1].replace("'<str>'", "values")
+    detail = err_tmpl.rsplit(": ", 1)[-1].replace(" '<str>'", "")
     rep.verdict = (f"{service} is failing because {root_service} {bad[0].split('@')[1] if bad else ''} throws {err_type} "
                    f"({detail})"
                    + (f"; it began {dep[0]['gap_s']}s after {blame} deployed it to {', '.join(sorted(dep[0]['hosts']))}" if blame else "")

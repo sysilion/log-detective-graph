@@ -1,0 +1,26 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e .
+      - run: python -m unittest -v
+        env: { LDG_LLM: none }
+      - name: committed store answers the sample question
+        run: ldg investigate
+        env: { LDG_LLM: none, PYTHONIOENCODING: utf-8 }
+      - name: committed store is untouched
+        shell: bash
+        run: git diff --exit-code store/

@@ -180,6 +180,13 @@ net.on('click', p => {
     Object.entries(n.props).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="mono">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</td></tr>`).join('') + '</table>';
   box.style.display = 'block';
 });
+function selectByKey(key) {  // select a node by its key (e.g. a commit sha) and show its properties
+  const n = nodes.get().find(x => x.raw.key === key);
+  if (!n) return false;
+  net.selectNodes([n.id]); net.focus(n.id, { scale: 1.1, animation: { duration: 600 } });
+  net.emit('click', { nodes: [n.id], edges: [] });
+  return true;
+}
 net.on('doubleClick', async p => {
   if (!p.nodes.length) return;
   const g = await post('/api/expand', { id: p.nodes[0], events: nodes.get(p.nodes[0]).raw.label === 'Trace' });
@@ -255,7 +262,7 @@ $('#cmpbtn').onclick = async () => {
      <div class="mono muted" style="font-size:11px;margin-bottom:8px">${esc(flat.query)}</div>
      <b>Errors of ${esc($('#svc').value)}</b>${table(flat.service_errors.map(e => ({ count: e.count, message: e.message })))}
      <b>Top errors, all services</b>${table(flat.top_errors_all_services)}
-     <b>Deploys before the alert</b>${table(flat.recent_deploys)}
+     <div id="flat-deploys"><b>Deploys before the alert</b>${table(flat.recent_deploys)}</div>
      <div class="verdict flat" style="margin-top:10px">${esc(flat.verdict)}</div></div>
    <div class="card"><h3>Graph walk in Relate</h3><div class="verdict">${esc(rep.verdict)}</div>
      <ul class="find">${rep.lines.map(l => `<li>${md(l).replace(/^<p>|<\/p>$/g, '')}</li>`).join('')}</ul></div></div>`;
