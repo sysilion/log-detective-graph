@@ -4,17 +4,15 @@
 title: log-detective-graph
 name: log-detective-graph
 lang: en
-style: dev
-length: 112s
+style: whiteboard
+length: 118s
 
 voice:
   backend: edge
   en: { voice: en-US-AndrewNeural }
   fallback: say
 
-theme: { preset: dark, accent: "#e5484d", accent2: "#4c8eda" }
 transition: { type: fade, duration: 0.4 }
-badge: "recorded locally · real Relate store · Gemini free tier"
 pronounce:
   log-detective-graph: log detective graph
   "#418": "four eighteen"
@@ -38,8 +36,16 @@ outputs:
   formats: [16x9]
   gif: { scene: graph, duration: 10 }
 check:
-  forbid: ["/AIza[0-9A-Za-z_-]{20,}/", "/gsk_[0-9A-Za-z]{20,}/"]
+  forbid: ["/AIza[0-9A-Za-z_-]{20,}/", "/gsk_[0-9A-Za-z]{20,}/", "/hackathon/i"]
   expect: [log-detective-graph, Relate]
+
+# Browser scenes: keep a band free at the bottom of the page for the captions, and a margin on every
+# side, so no highlight box (drawn 8px outside its element) is covered or cut off by the frame.
+x-page-css: &pagecss |
+  body { padding: 10px 16px 0; box-sizing: border-box; }
+  main { height: calc(100% - 116px - 150px) !important; }
+  html, body { overflow: hidden !important; }
+  #legend, #hint { display: none; }
 
 scenes:
   - id: hook
@@ -55,7 +61,7 @@ scenes:
   - id: title
     type: card
     chapter: false
-    kicker: Relate by Neo4j Hackathon
+    kicker: Built on Relate by Neo4j
     title: 🔎 log-detective-graph
     subtitle: Incident evidence as one **Relate** graph. An agent walks it from the alert to the commit behind it.
     narration: "log-detective-graph loads all of it into one Relate graph, and walks it."
@@ -64,21 +70,35 @@ scenes:
     type: browser
     chapter: Flat search vs graph
     url: "{{base}}/"
-    zoomPage: 1.4
+    zoomPage: 1.3
+    # the comparison gets the full width: no graph column in this scene
+    css: |
+      body { padding: 10px 16px 0; box-sizing: border-box; }
+      html, body { overflow: hidden !important; }
+      main { height: calc(100% - 116px - 150px) !important; grid-template-columns: 1fr !important; }
+      #graphwrap { display: none !important; }
     actions:
       - waitFor: "#tab-answer .verdict"
         timeout: 30
       - click: "#cmpbtn"
-      - waitFor: "#tab-flat .card"
+      - waitFor: "#flat-top"
         timeout: 30
-      - highlight: "#tab-flat .card:first-child"
-        label: flat log search
+      - eval: &scrolltab "window.__tabTo = (s) => { const t = document.querySelector('.tab.on'), e = document.querySelector(s); t.scrollBy({ top: e.getBoundingClientRect().top - t.getBoundingClientRect().top - 24, behavior: 'smooth' }); }"
+      - eval: "__tabTo('#flat-top')"
+      - pause: 0.6
+      - highlight: "#flat-top"
+        label: three services tie
       - cue: 1
+      - clear
+      - eval: "__tabTo('#flat-deploys')"
+      - pause: 0.8
       - highlight: "#flat-deploys"
-        label: the nearest deploy is the wrong one
+        label: nearest deploy = wrong suspect
       - cue: 2
       - clear
-      - highlight: "#tab-flat .card:nth-child(2)"
+      - eval: "__tabTo('#graph-verdict')"
+      - pause: 0.8
+      - highlight: "#graph-verdict"
         label: graph walk in Relate
         key: true
       - pause: 1
@@ -91,22 +111,32 @@ scenes:
     type: diagram
     chapter: How it works
     title: One Relate file, derived edges
+    columns: 3          # sets the box width (420); the layout itself is the explicit x/y below
     nodes:
-      - { id: logs, label: Logs, sub: "Elasticsearch", icon: "📜", x: 0.04, y: 0.12, cue: 0 }
-      - { id: ci, label: "Jenkins · git", sub: "builds, commits", icon: "🛠", x: 0.04, y: 0.5, cue: 0 }
-      - { id: pm, label: Postmortems, sub: "past incidents", icon: "📚", x: 0.04, y: 0.88, cue: 0 }
-      - { id: rl, label: "incidents.rl", sub: "one Relate file", icon: "🕸", x: 0.35, y: 0.5, cue: 1 }
-      - { id: d1, label: "CAUSES", sub: "shared traces", x: 0.66, y: 0.12, cue: 2 }
-      - { id: d2, label: "STARTED_AFTER", sub: "deploy → error", x: 0.66, y: 0.5, cue: 2 }
-      - { id: d3, label: "RESEMBLES", sub: "vector search", x: 0.66, y: 0.88, cue: 3 }
-      - { id: agent, label: "Agent", sub: "Cypher + LLM", icon: "🔎", x: 0.96, y: 0.5, cue: 4 }
-    edges: ["logs -> rl", "ci -> rl", "pm -> rl", "rl -> d1", "rl -> d2", "rl -> d3", "d1 -> agent", "d2 -> agent", "d3 -> agent"]
+      - { id: logs, label: Logs, sub: "Elasticsearch", x: 0.15, y: 0.15, cue: 0 }
+      - { id: ci, label: "Jenkins, git", sub: "builds, commits", x: 0.15, y: 0.5, cue: 0 }
+      - { id: pm, label: Postmortems, sub: "past incidents", x: 0.15, y: 0.85, cue: 0 }
+      - { id: rl, label: "incidents.rl", sub: "one Relate file", x: 0.6, y: 0.5, cue: 1 }
+      - { id: d1, label: "CAUSES", sub: "shared traces", x: 1.05, y: 0.15, cue: 2 }
+      - { id: d2, label: "STARTED AFTER", sub: "deploy → error", x: 1.05, y: 0.5, cue: 2 }
+      - { id: d3, label: "RESEMBLES", sub: "vector search", x: 1.05, y: 0.85, cue: 3 }
+      - { id: agent, label: "Agent", sub: "Cypher + LLM", x: 1.5, y: 0.5, cue: 4 }
+    edges:
+      - { from: logs, to: rl, cue: 0 }
+      - { from: ci, to: rl, cue: 0 }
+      - { from: pm, to: rl, cue: 0 }
+      - { from: rl, to: d1, cue: 2 }
+      - { from: rl, to: d2, cue: 2 }
+      - { from: rl, to: d3, cue: 3 }
+      - { from: d1, to: agent, cue: 4 }
+      - { from: d2, to: agent, cue: 4 }
+      - { from: d3, to: agent, cue: 4 }
     narration:
-      - "Logs, Jenkins builds, commits, topology and postmortems go into a single Relate file."
+      - "Logs, Jenkins builds, commits and postmortems go into a single Relate file."
       - "Then Cypher derives what a log index doesn't have."
       - "Which error caused which, through shared traces. Which deploy each error started after."
       - "And which past incident it resembles, by vector search."
-      - "The agent walks those edges."
+      - "The agent walks those edges, from left to right, alert to commit."
 
   - id: graph
     type: browser
@@ -114,7 +144,8 @@ scenes:
     priority: 9
     required: true
     url: "{{base}}/"
-    zoomPage: 1.4
+    zoomPage: 1.3
+    css: *pagecss
     actions:
       - waitFor: "#tab-answer .verdict"
         timeout: 30
@@ -131,30 +162,35 @@ scenes:
       - pause: 0.8
       - highlight: "#props"
         label: suspect commit
-      - cue: 3
-      - clear
+      - pause: 2
+      # open the Cypher step while the commit is still on screen, so its highlight lands on cue
       - click: "nav button[data-tab=steps]"
       - click: "#tab-steps details.step:nth-of-type(2) summary"
-      - highlight: "#tab-steps details.step:nth-of-type(2)"
+      - eval: *scrolltab
+      - eval: "__tabTo('#tab-steps details.step:nth-of-type(2)')"
+      - cue: 3
+      - clear
+      - highlight: "#tab-steps details.step:nth-of-type(2) pre"
         label: every hop is Cypher
       - cue: 4
       - clear
       - click: "nav button[data-tab=timeline]"
       - highlight: "#tab-timeline .tl"
         label: deploy → errors → rollback
-      - pause: 1
+      - pause: 1.5
     narration:
       - "Press investigate. Sixteen Cypher statements, no LLM, no API key."
       - "The red path is the error moving through shared traces: payment first, then checkout, then the gateway."
       - "It began forty six seconds after deploy four eighteen, only on the canary hosts. The suspect commit made the idempotency key validator strict."
-      - "Every hop is a Cypher query you can read and rerun."
-      - "And the timeline ends with the rollback that stopped it."
+      - "Every hop is a Cypher query you can read and rerun. This one walks the CAUSES edges up to the root."
+      - "The timeline ends with the rollback that stopped it."
 
   - id: ask
     type: browser
     chapter: Ask the agent
     url: "{{base}}/"
-    zoomPage: 1.4
+    zoomPage: 1.3
+    css: *pagecss
     actions:
       - waitFor: "#tab-answer .verdict"
         timeout: 30
@@ -169,7 +205,7 @@ scenes:
         label: graph tools the LLM called
       - cue: 2
       - clear
-      - highlight: "#tab-answer .verdict.answer"
+      - highlight: "#tab-answer .verdict.answer > :first-child"
         label: answer from graph evidence
         key: true
       - pause: 1
@@ -183,7 +219,7 @@ scenes:
     priority: 7
     required: true
     chapter: One file
-    title: relate CLI — zsh
+    title: relate CLI
     prompt: "~ $"
     typeDelay: 12
     steps:

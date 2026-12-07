@@ -62,7 +62,7 @@ relate, relate-db, cypher, python, vis-network, gemini, groq
 ## Links
 
 - Repository: https://github.com/sysilion/log-detective-graph (topics: `relate`, `relate-neo4j-hackathon`)
-- Demo video: (owner: upload `demo/out/log-detective-graph/en-dev-112s/log-detective-graph.mp4` as a public or unlisted YouTube video and paste the link)
+- Demo video: (owner: upload `demo/out/log-detective-graph/en-whiteboard-118s/log-detective-graph.mp4` as a public or unlisted YouTube video and paste the link)
 
 ## Relate capabilities used
 
