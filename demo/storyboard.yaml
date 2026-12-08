@@ -5,6 +5,7 @@ title: log-detective-graph
 name: log-detective-graph
 lang: en
 style: whiteboard
+styles: styles.yaml
 length: 118s
 
 voice:
@@ -13,6 +14,9 @@ voice:
   fallback: say
 
 transition: { type: fade, duration: 0.4 }
+# a semi-transparent caption box in every style (the styles' own boxes range from 45% to 94% opaque)
+captions:
+  style: { background: "rgba(14,14,18,.68)", color: "#ffffff" }
 pronounce:
   log-detective-graph: log detective graph
   "#418": "four eighteen"
@@ -62,6 +66,7 @@ scenes:
     type: card
     chapter: false
     kicker: Built on Relate by Neo4j
+    card: { titleScale: 1 }   # keeps the name on one line in every style (keynote's own scale is 1.4)
     title: 🔎 log-detective-graph
     subtitle: Incident evidence as one **Relate** graph. An agent walks it from the alert to the commit behind it.
     narration: "log-detective-graph loads all of it into one Relate graph, and walks it."
@@ -104,8 +109,8 @@ scenes:
       - pause: 1
     narration:
       - "First, what a flat log search gives you. Three services tie at sixty four errors."
-      - "And the nearest deploy before the alert is the notification service. The wrong suspect."
-      - "The graph walk names payment's canary deploy, the commit, what else broke, and the rollback."
+      - "The nearest deploy before the alert is the notification service. Wrong suspect."
+      - "The graph names payment's canary deploy, the commit, the damage and the rollback."
 
   - id: how
     type: diagram
@@ -134,7 +139,7 @@ scenes:
     narration:
       - "Logs, Jenkins builds, commits and postmortems go into a single Relate file."
       - "Then Cypher derives what a log index doesn't have."
-      - "Which error caused which, through shared traces. Which deploy each error started after."
+      - "Which error caused which, by shared traces. Which deploy each error followed."
       - "And which past incident it resembles, by vector search."
       - "The agent walks those edges, from left to right, alert to commit."
 
@@ -162,17 +167,17 @@ scenes:
       - pause: 0.8
       - highlight: "#props"
         label: suspect commit
-      - pause: 2
+      - cue: 3
       # open the Cypher step while the commit is still on screen, so its highlight lands on cue
       - click: "nav button[data-tab=steps]"
       - click: "#tab-steps details.step:nth-of-type(2) summary"
       - eval: *scrolltab
       - eval: "__tabTo('#tab-steps details.step:nth-of-type(2)')"
-      - cue: 3
+      - cue: 4
       - clear
       - highlight: "#tab-steps details.step:nth-of-type(2) pre"
         label: every hop is Cypher
-      - cue: 4
+      - cue: 5
       - clear
       - click: "nav button[data-tab=timeline]"
       - highlight: "#tab-timeline .tl"
@@ -180,9 +185,10 @@ scenes:
       - pause: 1.5
     narration:
       - "Press investigate. Sixteen Cypher statements, no LLM, no API key."
-      - "The red path is the error moving through shared traces: payment first, then checkout, then the gateway."
-      - "It began forty six seconds after deploy four eighteen, only on the canary hosts. The suspect commit made the idempotency key validator strict."
-      - "Every hop is a Cypher query you can read and rerun. This one walks the CAUSES edges up to the root."
+      - "The red path follows shared traces: payment first, then checkout, then the gateway."
+      - "It began 46 seconds after deploy #418, and only on the canary hosts."
+      - "The suspect commit made the idempotency key validator strict."
+      - "Every hop is a Cypher query you can rerun. This one walks CAUSES edges to the root."
       - "The timeline ends with the rollback that stopped it."
 
   - id: ask
@@ -211,8 +217,9 @@ scenes:
       - pause: 1
     narration:
       - "Or ask in plain language. Why are orders ending up in the dead letter queue?"
-      - "A free Gemini model calls the graph tools: full text search, then hops through the graph."
-      - "Same root cause, reached from a different symptom: order-worker's captures failed because of the same payment deploy."
+      - "A free Gemini model calls the graph tools: full text search, then graph hops."
+      - "Same root cause, reached from a different symptom."
+      - "Order-worker's captures failed because of the same payment deploy."
 
   - id: cli
     type: terminal
@@ -228,13 +235,14 @@ scenes:
         env: { DO_NOT_TRACK: "1" }
     narration:
       - "The whole dossier is one file in the repo."
-      - "Query it with the relate CLI, even straight from GitHub, or hand it to any agent over M C P."
+      - "Query it with the relate CLI, even from GitHub, or give it to any agent over MCP."
 
   - id: outro
     type: card
     align: center
     chapter: Try it
     kicker: MIT · Relate 1.5 · works without an API key
+    card: { titleScale: 0.85 }   # the URL stays on one line instead of breaking at a hyphen
     title: github.com/sysilion/log-detective-graph
     subtitle: "`pip install -e .` · `ldg compare` · `ldg serve`"
     narration: "Clone it, run ldg serve, and see the graph. No key needed."

@@ -1,0 +1,8 @@
+# Local tweaks on top of demo-video-kit's built-in styles (a built-in name extends that built-in).
+keynote:
+  # the stock 80% product shot leaves the app's 12-13px text too small to read; 88% keeps the
+  # centred-shot look with room around it
+  frame: { inset: 0.88 }
+  # a little less dead air between lines so the cut stays under two minutes
+  timing: { hold: 0.9 }
+  transition: { type: fadeblack, duration: 0.7 }
