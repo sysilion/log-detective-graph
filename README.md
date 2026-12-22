@@ -88,6 +88,8 @@ pip install -e .                                    # installs relate-db and the
 
 (With [uv](https://docs.astral.sh/uv/) instead: `uv run ldg <command>` does the same with no manual venv.)
 
+`ldg` finds `store/`, `data/` and `auth.json` in the checkout it runs from, which is what `pip install -e .` gives you. After a regular `pip install .` it uses the current directory instead; set `LDG_HOME` to point it at the project folder from anywhere.
+
 First results, in order:
 
 ```sh
@@ -142,6 +144,10 @@ ldg build --regen         # regenerate the synthetic data first (deterministic, 
 ldg build --save-demo     # also save the demo investigation (as committed)
 python -m unittest -v     # end-to-end tests on a temporary store
 ```
+
+`ldg build` writes the new store next to the old one and swaps it in only when the build succeeded, so a failed build leaves the old store in place. A rebuild starts from the raw files: `Investigation` nodes saved into the old store are not carried over (`--save-demo` adds the demo one back). Log events from services or hosts missing from `topology.json` are kept and the build prints a warning; Jenkins builds without a `DEPLOYED_AT` parameter get no `Deploy` node.
+
+`ldg serve` answers only its own page: on the default loopback address API requests must name a loopback `Host`, a cross-site `Origin` is always refused, and POST bodies must be JSON of at most 1 MiB.
 
 ## Where the data lives
 

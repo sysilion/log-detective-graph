@@ -4,12 +4,11 @@ It reads the same raw files the graph was built from, but only filters and count
 """
 from __future__ import annotations
 
-import json
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .ingest import load_builds, ts
+from .ingest import iter_hits, load_builds, log_level, ts
 from .signature import template
 
 
@@ -18,20 +17,17 @@ def flat_search(data_dir: str | Path, service: str, at: datetime, window_min: in
     frm, to = at - timedelta(minutes=window_min), at + timedelta(minutes=5)
     svc_errors: Counter = Counter()
     all_errors: Counter = Counter()
-    for f in sorted((data / "logs").glob("*.jsonl")):
-        with f.open() as fh:
-            lines = fh.readlines()
-        for line in lines:
-            src = json.loads(line)["_source"]
-            when = ts(src["@timestamp"])
-            if not (frm <= when <= to) or src["log"]["level"] != "ERROR":
-                continue
-            key = (src["service"]["name"], template(src["message"]))
-            all_errors[key] += 1
-            if src["service"]["name"] == service:
-                svc_errors[key] += 1
+    for hit in iter_hits(data / "logs"):  # the same reader as the graph ingest
+        src = hit["_source"]
+        when = ts(src["@timestamp"])
+        if not (frm <= when <= to) or log_level(src) != "ERROR":
+            continue
+        key = (src["service"]["name"], template(src["message"]))
+        all_errors[key] += 1
+        if src["service"]["name"] == service:
+            svc_errors[key] += 1
     deploys = sorted(((b["deployed_at"], b["id"], f"{b['service']}@{b['version']}") for b in load_builds(data / "jenkins-builds.json")
-                      if frm - timedelta(hours=2) <= b["deployed_at"] <= at), reverse=True)
+                      if b["deployed_at"] is not None and frm - timedelta(hours=2) <= b["deployed_at"] <= at), reverse=True)
     return {
         "query": f'service.name:"{service}" AND log.level:ERROR AND @timestamp:[{frm:%H:%M} TO {to:%H:%M}]',
         "service_errors": [{"service": k[0], "message": k[1], "count": n} for k, n in svc_errors.most_common(5)],

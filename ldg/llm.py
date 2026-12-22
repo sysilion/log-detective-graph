@@ -11,7 +11,7 @@ Provider selection (`LDG_LLM`, default `auto`):
   none     No LLM: the graph-only report.
 auto picks the first provider with a key, in the order gemini, groq, openai.
 
-auth.json lives in the project directory (LDG_AUTH_FILE overrides the path) and is git-ignored.
+auth.json lives in the project directory ($LDG_HOME, see store.py; LDG_AUTH_FILE overrides the path) and is git-ignored.
 """
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
+from .store import ROOT
+
 GEMINI_DEFAULT = "gemini-3.5-flash-lite"
 GEMINI_FALLBACKS = ["gemini-3.8-flash", "gemini-2.5-flash-lite"]
 
@@ -47,11 +48,16 @@ def auth(provider: str) -> dict:
 def post(url: str, body: dict, headers: dict, timeout: float = 120) -> dict:
     req = urllib.request.Request(url, json.dumps(body).encode(),
                                  {"content-type": "application/json", "user-agent": "log-detective-graph/0.1", **headers})
+    where = url.split('?')[0]
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        raise LLMError(f"HTTP {e.code} from {url.split('?')[0]}: {e.read().decode(errors='replace')[:300]}") from None
+        raise LLMError(f"HTTP {e.code} from {where}: {e.read().decode(errors='replace')[:300]}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:  # DNS, refused, reset, timed out
+        raise LLMError(f"no answer from {where}: {getattr(e, 'reason', None) or e}") from None
+    except ValueError as e:  # not JSON (a proxy error page, a truncated body)
+        raise LLMError(f"unreadable reply from {where}: {e}") from None
 
 
 class Gemini:
@@ -119,15 +125,26 @@ class OpenAICompat:
             res = post(self.base + "/chat/completions", {"model": self.model, "messages": msgs, "tools": spec,
                                                          "tool_choice": "none" if last else "auto"},
                        {"Authorization": f"Bearer {self.key}"})
-            msg = res["choices"][0]["message"]
+            try:
+                msg = res["choices"][0]["message"]
+            except (KeyError, IndexError, TypeError):
+                raise LLMError(f"reply without choices[0].message: {json.dumps(res, default=str)[:300]}") from None
             msgs.append({k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")})
             if not msg.get("tool_calls"):
                 return (msg.get("content") or "").strip()
             for tc in msg["tool_calls"]:
-                args = json.loads(tc["function"].get("arguments") or "{}")
-                out = call_tool(tc["function"]["name"], args)
+                fn = tc.get("function") or {}
+                name = fn.get("name", "")
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                    if not isinstance(args, dict):
+                        raise ValueError("arguments must be a JSON object")
+                except ValueError as e:  # returned to the model so it can retry with valid arguments
+                    args, out = {}, {"error": f"tool arguments are not a valid JSON object: {e}"}
+                else:
+                    out = call_tool(name, args)
                 if on_event:
-                    on_event(tc["function"]["name"], args, out)
+                    on_event(name, args, out)
                 msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(out, default=str)[:12000]})
         raise LLMError("the model did not finish within the turn limit")
 

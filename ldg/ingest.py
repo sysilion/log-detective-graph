@@ -13,6 +13,8 @@ STARTED_AFTER / STOPPED_AFTER a deploy, and RESEMBLES a past incident (vector se
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,39 +34,46 @@ def _batches(items: list, n: int = 500):
         yield items[i:i + n]
 
 
+def iter_hits(log_dir: Path):
+    """Every Elasticsearch hit in logs/*.jsonl, in file order; blank lines are skipped."""
+    for f in sorted(Path(log_dir).glob("*.jsonl")):
+        with f.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip():
+                    yield json.loads(line)
+
+
+def log_level(src: dict) -> str:
+    return ((src.get("log") or {}).get("level") or "INFO").upper()
+
+
 def load_events(log_dir: Path) -> tuple[list[dict], dict[str, dict], int]:
     events, sigs, total = [], {}, 0
-    for f in sorted(log_dir.glob("*.jsonl")):
-        with f.open() as fh:
-            lines = fh.readlines()
-        for line in lines:
-            if not line.strip():
-                continue
-            hit = json.loads(line)
-            total += 1
-            src = hit["_source"]
-            level = src.get("log", {}).get("level", "INFO").upper()
-            if level not in LEVELS:
-                continue
-            svc = src["service"]["name"]
-            err = src.get("error") or {}
-            etype = err.get("type") or f"{level.lower()}-message"
-            tmpl = template(src["message"])
-            sid = signature_id(svc, etype, tmpl)
-            sigs.setdefault(sid, {"id": sid, "service": svc, "error_type": etype, "template": tmpl, "level": level,
-                                  "embedding": emb.embed(f"{svc} {etype} {tmpl}")})
-            if level == "ERROR":
-                sigs[sid]["level"] = "ERROR"
-            http = src.get("http") or {}
-            events.append({
-                "id": hit["_id"], "index": hit.get("_index"), "at": ts(src["@timestamp"]), "level": level,
-                "message": src["message"], "service": svc, "version": src["service"].get("version", "unknown"),
-                "host": src.get("host", {}).get("name", "unknown"), "trace": (src.get("trace") or {}).get("id"),
-                "status": (http.get("response") or {}).get("status_code"),
-                "path": (src.get("url") or {}).get("path"),
-                "duration_ms": round(src["event"]["duration"] / 1e6, 1) if src.get("event", {}).get("duration") else None,
-                "sig": sid,
-            })
+    for hit in iter_hits(log_dir):
+        total += 1
+        src = hit["_source"]
+        level = log_level(src)
+        if level not in LEVELS:
+            continue
+        svc = src["service"]["name"]
+        err = src.get("error") or {}
+        etype = err.get("type") or f"{level.lower()}-message"
+        tmpl = template(src["message"])
+        sid = signature_id(svc, etype, tmpl)
+        sigs.setdefault(sid, {"id": sid, "service": svc, "error_type": etype, "template": tmpl, "level": level,
+                              "embedding": emb.embed(f"{svc} {etype} {tmpl}")})
+        if level == "ERROR":
+            sigs[sid]["level"] = "ERROR"
+        http = src.get("http") or {}
+        events.append({
+            "id": hit["_id"], "index": hit.get("_index"), "at": ts(src["@timestamp"]), "level": level,
+            "message": src["message"], "service": svc, "version": src["service"].get("version") or "unknown",
+            "host": (src.get("host") or {}).get("name") or "unknown", "trace": (src.get("trace") or {}).get("id"),
+            "status": (http.get("response") or {}).get("status_code"),
+            "path": (src.get("url") or {}).get("path"),
+            "duration_ms": round(src["event"]["duration"] / 1e6, 1) if src.get("event", {}).get("duration") else None,
+            "sig": sid,
+        })
     return events, sigs, total
 
 
@@ -141,23 +150,59 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
     builds = load_builds(data / "jenkins-builds.json")
     log(f"read {total} log docs ({len(events)} WARN/ERROR), {len(builds)} Jenkins builds, {len(incidents)} postmortems")
 
+    undated = [b["id"] for b in builds if b["deployed_at"] is None]
+    if undated:
+        log(f"warning: {len(undated)} builds have no DEPLOYED_AT and get no Deploy node: {', '.join(undated[:5])}")
+    known_svcs = {s["name"] for s in topo["services"]}
+    known_hosts = {h["name"] for h in topo["hosts"]}
+    extra_svcs = sorted(({e["service"] for e in events} | {b["service"] for b in builds}) - known_svcs)
+    extra_hosts = sorted(({e["host"] for e in events} | {h for b in builds for h in b["hosts"]}) - known_hosts)
+    if extra_svcs or extra_hosts:
+        log(f"warning: not in topology.json, added without topology: services {extra_svcs}, hosts {extra_hosts}")
+
     target = store
     if target is None:
         from .store import store_path
         target = store_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        target.unlink()
-    for extra in target.parent.glob(target.name + ".*"):
-        extra.unlink()
+    # build next to the store and swap it in only when the build succeeded: a failed build leaves the old store
+    tmp = target.with_name(f".{target.stem}.building-{os.getpid()}{target.suffix}")  # keep the suffix: it picks Relate's layout
+    if target.is_dir():
+        raise IsADirectoryError(f"{target} is a directory; the store must be a .rl file path")
+    _remove_store(tmp, ours=True)
+    try:
+        res = _build_into(tmp, topo, incidents, events, sigs, builds, extra_svcs, extra_hosts, log)
+    except BaseException:
+        _remove_store(tmp, ours=True)
+        raise
+    try:  # replace in one step: readers see the old store or the new one, never none
+        for extra in target.parent.glob(target.name + ".*"):
+            extra.unlink()
+        os.replace(tmp, target)
+    except BaseException:
+        _remove_store(tmp, ours=True)
+        raise
+    return {"store": str(target), **res}
 
+
+def _remove_store(path: Path, ours: bool = False) -> None:
+    """Delete a store file and its side files. Directories only when `ours` (the temporary build)."""
+    for f in [path, *path.parent.glob(path.name + ".*")]:
+        if ours and f.is_dir():
+            shutil.rmtree(f)
+        elif f.exists():
+            f.unlink()
+
+
+def _build_into(target: Path, topo: dict, incidents: list, events: list, sigs: dict, builds: list,
+                extra_svcs: list, extra_hosts: list, log) -> dict:
     # release per (service, version) and what each deploy replaced on its hosts
     releases = {(e["service"], e["version"]) for e in events} | {(b["service"], b["version"]) for b in builds}
     from .sample import BASE_VERSION  # versions running before the first build in the data
     releases |= set(BASE_VERSION.items())
     running = {(svc, h): BASE_VERSION.get(svc) for svc, hosts in topo["placement"].items() for h in hosts}
     deploys = []
-    for b in sorted(builds, key=lambda b: b["deployed_at"]):
+    for b in sorted((b for b in builds if b["deployed_at"] is not None), key=lambda b: b["deployed_at"]):
         replaced = sorted({running.get((b["service"], h)) for h in b["hosts"]} - {None, b["version"]})
         for h in b["hosts"]:
             running[(b["service"], h)] = b["version"]
@@ -172,6 +217,9 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
           "MERGE (rp:Repo {name: r.repo}) MERGE (s)-[:BUILT_FROM]->(rp)", {"rows": topo["services"]})
         q("UNWIND $rows AS r MERGE (x:Resource {name: r.name}) SET x.kind = r.kind", {"rows": topo["resources"]})
         q("UNWIND $rows AS r MERGE (h:Host {name: r.name}) SET h.zone = r.zone", {"rows": topo["hosts"]})
+        # services and hosts that only the logs or builds name: without a node their events would not load
+        q("UNWIND $rows AS r MERGE (:Service {name: r})", {"rows": extra_svcs})
+        q("UNWIND $rows AS r MERGE (:Host {name: r})", {"rows": extra_hosts})
         q("UNWIND $rows AS r MATCH (a:Service {name: r[0]}), (b:Service {name: r[1]}) MERGE (a)-[:CALLS]->(b)",
           {"rows": topo["calls"]})
         q("UNWIND $rows AS r MATCH (a:Service {name: r[0]}), (b:Resource {name: r[1]}) MERGE (a)-[:USES]->(b)",
@@ -218,6 +266,10 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
                  CREATE (e)-[:MATCHES]->(s), (e)-[:ON_HOST]->(h), (e)-[:FROM_RELEASE]->(rel)
                  WITH e, r WHERE r.trace IS NOT NULL
                  MERGE (t:Trace {id: r.trace}) CREATE (e)-[:IN_TRACE]->(t)""", {"rows": chunk})
+        loaded = rows(conn, "MATCH (e:LogEvent) RETURN count(e) AS n")[0]["n"]
+        if loaded != len(events):
+            log(f"warning: loaded {loaded} of {len(events)} WARN/ERROR log events; the rest matched no signature, "
+                "host or release")
         q("""UNWIND $rows AS r
              MERGE (i:Incident {id: r.id})
              SET i.title = r.title, i.date = date(r.date), i.severity = r.severity, i.summary = r.summary,
@@ -232,7 +284,7 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
         link_similar_incidents(conn, log)
         counts = rows(conn, "MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n ORDER BY n DESC")
         rels = rows(conn, "MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n ORDER BY n DESC")
-    return {"store": str(target), "nodes": counts, "relationships": rels}
+    return {"nodes": counts, "relationships": rels}
 
 
 def link_similar_incidents(conn, log=print, threshold: float = 0.3) -> None:

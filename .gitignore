@@ -9,3 +9,4 @@ demo/out/
 demo/node_modules/
 .DS_Store
 demo/.dvk-cache/
+store/.*.building-*.rl

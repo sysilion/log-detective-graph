@@ -15,9 +15,28 @@ from typing import Iterator
 
 import relate
 
-ROOT = Path(__file__).resolve().parent.parent
+
+def project_root(pkg_parent: Path | None = None) -> Path:
+    """Where store/, data/ and auth.json live.
+
+    $LDG_HOME if set; else the source checkout the package runs from (an editable install or
+    `python -m ldg` in the repo); else, for a regular `pip install .`, the current directory.
+    """
+    if os.environ.get("LDG_HOME"):
+        return Path(os.environ["LDG_HOME"]).expanduser().resolve()
+    pkg_parent = pkg_parent or Path(__file__).resolve().parent.parent
+    if (pkg_parent / "pyproject.toml").is_file():
+        return pkg_parent
+    return Path.cwd()
+
+
+ROOT = project_root()
 DEFAULT_STORE = ROOT / "store" / "incidents.rl"
 _LOCK = threading.RLock()
+
+
+class StoreMissing(RuntimeError):
+    """The store file does not exist yet. The CLI turns it into an exit message, the web UI into an error reply."""
 
 
 def store_path() -> Path:
@@ -28,7 +47,7 @@ def store_path() -> Path:
 def connect(read_only: bool = False, path: Path | None = None) -> Iterator[relate.Connection]:
     p = path or store_path()
     if read_only and not p.exists():
-        raise SystemExit(f"no Relate store at {p}: run `ldg build` first")
+        raise StoreMissing(f"no Relate store at {p}: run `ldg build` first")
     with _LOCK:
         conn = relate.connect(str(p), read_only=read_only)
         try:

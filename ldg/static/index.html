@@ -246,7 +246,7 @@ $('#askbtn').onclick = async () => {
   const res = await post('/api/ask', { question: $('#q').value });
   lock(false);
   if (res.error) return $('#tab-answer').innerHTML = `<p class="err">${esc(res.error)}</p>`;
-  const head = `<div class="tools">answered by <b>${esc(res.llm || 'graph only (no LLM key)')}</b> · tools: ` +
+  const head = `<div class="tools">answered by <b>${esc(res.llm || (res.llm_error ? 'graph only (the LLM call failed)' : 'graph only (no LLM key)'))}</b> · tools: ` +
     res.tool_calls.map(t => `<span>${esc(t.tool)}(${esc(JSON.stringify(t.args).slice(0, 80))})</span>`).join('') + '</div>';
   const body = `<div class="verdict answer">${md(res.text)}</div>`;
   if (res.report) renderReport(res.report, head + body); else $('#tab-answer').innerHTML = head + body;
