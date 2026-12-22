@@ -9,7 +9,7 @@ import textwrap
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .store import ROOT, connect, rows, store_path
+from .store import ROOT, StoreMissing, connect, rows, store_path
 
 DATA = ROOT / "data" / "sample"
 TTY = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
@@ -106,9 +106,11 @@ def cmd_ask(a) -> None:
         arg = json.dumps(args, ensure_ascii=False)
         print(c("2", f"  ↳ tool {name} {arg[:150]}"), file=sys.stderr)
 
-    with connect(read_only=True) as conn:
-        res = answer(a.question, conn, a.llm, on_event=event)
-    print(c("2", f"[llm: {res['llm'] or 'none (graph-only answer; add a key for the agent, see README)'}]"))
+    res = answer(a.question, None, a.llm, on_event=event)  # opens the store per tool call, not across LLM turns
+    if res.get("llm_error"):
+        print(c("33", f"[llm failed: {res['llm_error']}; graph-only answer]"))
+    else:
+        print(c("2", f"[llm: {res['llm'] or 'none (graph-only answer; add a key for the agent, see README)'}]"))
     print(res["text"])
     if a.save and res["report"]:
         print(c("2", f"\nsaved as {save(res['report'])}"))
@@ -192,7 +194,10 @@ def main(argv: list[str] | None = None) -> None:
     a = p.parse_args(argv)
     if a.store:
         os.environ["LDG_STORE"] = a.store
-    a.fn(a)
+    try:
+        a.fn(a)
+    except StoreMissing as e:
+        raise SystemExit(str(e)) from None
 
 
 if __name__ == "__main__":
