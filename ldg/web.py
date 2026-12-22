@@ -1,24 +1,32 @@
 """Web UI: the investigation as an explorable graph. Standard library HTTP server.
 
 Every request opens the `.rl` store, works and closes it (about 20 ms), so `ldg` commands in another
-terminal can use the store between requests.
+terminal can use the store between requests. /api/ask opens it only for each tool call, never across the
+LLM's round trips.
+
+The API is meant for the page it serves: requests must name this server in Host (a loopback name when it
+listens on loopback), a cross-site Origin is refused, POST bodies must be JSON and at most MAX_BODY bytes.
 """
 from __future__ import annotations
 
 import json
+import ipaddress
 import traceback
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .agent import answer
 from .flat import flat_search
 from .investigate import _plain, graph_json, investigate, save, subgraph
 from .llm import get_llm
-from .store import ROOT, connect, rows, store_path
+from .store import ROOT, StoreMissing, connect, rows, store_path
 
 STATIC = Path(__file__).parent / "static"
 DATA = ROOT / "data" / "sample"
+MAX_BODY = 1 << 20
+LOOPBACK_NAMES = {"localhost", "127.0.0.1", "::1"}
 
 
 def parse_at(s: str) -> datetime:
@@ -58,11 +66,15 @@ def api(path: str, body: dict) -> dict:
     if path == "/api/flat":
         return flat_search(DATA, body.get("service", "checkout"), parse_at(body.get("at", "2026-12-03T14:05:00Z")))
     if path == "/api/ask":
-        with connect(read_only=True) as conn:
-            res = answer(body["question"], conn, body.get("llm") or None)
-            rep = res["report"]
-            return {"text": res["text"], "llm": res["llm"], "tool_calls": res["tool_calls"],
-                    "report": report_json(rep, conn) if rep else None}
+        res = answer(body["question"], None, body.get("llm") or None)  # no store lock while the LLM runs
+        rep = res["report"]
+        out = {"text": res["text"], "llm": res["llm"], "tool_calls": res["tool_calls"], "report": None}
+        if res.get("llm_error"):
+            out["llm_error"] = res["llm_error"]
+        if rep:
+            with connect(read_only=True) as conn:
+                out["report"] = report_json(rep, conn)
+        return out
     if path == "/api/save":
         with connect(read_only=True) as conn:
             rep = investigate(body["service"], parse_at(body["at"]), body.get("question", ""), conn=conn)
@@ -98,10 +110,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def _error(self, code: int, msg: str) -> None:
+        self._send(code, json.dumps({"error": msg}).encode(), "application/json")
+
+    def _refused(self) -> str | None:
+        """Why this API request must not be served, or None. Blocks other web pages and DNS rebinding."""
+        host = (self.headers.get("host") or "").strip().lower()
+        hostname = urlsplit("//" + host).hostname if host else None
+        if not hostname:
+            return "missing Host header"
+        try:
+            bound_loopback = ipaddress.ip_address(self.server.server_address[0]).is_loopback
+        except ValueError:
+            bound_loopback = self.server.server_address[0] in LOOPBACK_NAMES
+        if bound_loopback and hostname not in LOOPBACK_NAMES:
+            return f"Host {host!r} is not this local server"
+        origin = self.headers.get("origin")
+        if origin is not None and urlsplit(origin).netloc.lower() != host:
+            return f"cross-origin request from {origin!r}"
+        return None
+
     def _json(self, path: str, body: dict) -> None:
         try:
             out = api(path, body)
             self._send(200, json.dumps(out, default=str).encode(), "application/json")
+        except StoreMissing as e:
+            self._error(503, str(e))
         except KeyError as e:
             self._send(404 if str(e).strip("'") == path else 400, json.dumps({"error": f"missing {e}"}).encode(), "application/json")
         except Exception as e:
@@ -111,6 +145,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path.startswith("/api/"):
+            if why := self._refused():
+                return self._error(403, why)
             return self._json(path, {})
         f = STATIC / ("index.html" if path in ("/", "") else path.lstrip("/"))
         if not f.resolve().is_relative_to(STATIC.resolve()) or not f.is_file():
@@ -120,11 +156,25 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, f.read_bytes(), ctype)
 
     def do_POST(self):
-        n = int(self.headers.get("content-length") or 0)
+        if why := self._refused():
+            return self._error(403, why)
+        ctype = (self.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype != "application/json":
+            return self._error(415, "send the body as application/json")
+        try:
+            n = int(self.headers.get("content-length") or 0)
+        except ValueError:
+            return self._error(400, "bad content-length")
+        if n < 0:
+            return self._error(400, "bad content-length")
+        if n > MAX_BODY:
+            return self._error(413, f"body larger than {MAX_BODY} bytes")
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self._send(400, b'{"error": "bad json"}', "application/json")
+        if not isinstance(body, dict):
+            return self._error(400, "the body must be a JSON object")
         self._json(self.path.split("?")[0], body)
 
 
