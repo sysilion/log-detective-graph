@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from . import embed as emb
 from .investigate import Report, _plain, investigate
 from .llm import get_llm
-from .store import connect, rows
+from .store import StoreMissing, connect, rows, store_path
 
 SCHEMA_TEXT = """Nodes (key property first):
   Service{name, team, tier}  Host{name, zone}  Resource{name, kind}  Repo{name}
@@ -227,6 +227,8 @@ def answer(question: str, conn=None, llm_choice: str | None = None, on_event=Non
     trace: list = []
     if llm is None:
         return graph_only_answer(question, conn)
+    if conn is None and not store_path().exists():  # fail before spending an LLM call
+        raise StoreMissing(f"no Relate store at {store_path()}: run `ldg build` first")
     calls: list[dict] = []
 
     def event(name, args, out):

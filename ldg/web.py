@@ -9,8 +9,8 @@ listens on loopback), a cross-site Origin is refused, POST bodies must be JSON a
 """
 from __future__ import annotations
 
-import json
 import ipaddress
+import json
 import traceback
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -116,7 +116,12 @@ class Handler(BaseHTTPRequestHandler):
     def _refused(self) -> str | None:
         """Why this API request must not be served, or None. Blocks other web pages and DNS rebinding."""
         host = (self.headers.get("host") or "").strip().lower()
-        hostname = urlsplit("//" + host).hostname if host else None
+        try:
+            hostname = urlsplit("//" + host).hostname if host else None
+            origin = self.headers.get("origin")
+            origin_netloc = urlsplit(origin).netloc.lower() if origin is not None else None
+        except ValueError:
+            return "malformed Host or Origin header"
         if not hostname:
             return "missing Host header"
         try:
@@ -125,8 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             bound_loopback = self.server.server_address[0] in LOOPBACK_NAMES
         if bound_loopback and hostname not in LOOPBACK_NAMES:
             return f"Host {host!r} is not this local server"
-        origin = self.headers.get("origin")
-        if origin is not None and urlsplit(origin).netloc.lower() != host:
+        if origin is not None and origin_netloc != host:
             return f"cross-origin request from {origin!r}"
         return None
 

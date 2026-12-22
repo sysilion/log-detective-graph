@@ -16,7 +16,6 @@ from typing import Iterator
 import relate
 
 
-
 def project_root(pkg_parent: Path | None = None) -> Path:
     """Where store/, data/ and auth.json live.
 

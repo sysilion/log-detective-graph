@@ -67,8 +67,8 @@ def load_events(log_dir: Path) -> tuple[list[dict], dict[str, dict], int]:
         http = src.get("http") or {}
         events.append({
             "id": hit["_id"], "index": hit.get("_index"), "at": ts(src["@timestamp"]), "level": level,
-            "message": src["message"], "service": svc, "version": src["service"].get("version", "unknown"),
-            "host": src.get("host", {}).get("name", "unknown"), "trace": (src.get("trace") or {}).get("id"),
+            "message": src["message"], "service": svc, "version": src["service"].get("version") or "unknown",
+            "host": (src.get("host") or {}).get("name") or "unknown", "trace": (src.get("trace") or {}).get("id"),
             "status": (http.get("response") or {}).get("status_code"),
             "path": (src.get("url") or {}).get("path"),
             "duration_ms": round(src["event"]["duration"] / 1e6, 1) if src.get("event", {}).get("duration") else None,
@@ -166,7 +166,7 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
         target = store_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     # build next to the store and swap it in only when the build succeeded: a failed build leaves the old store
-    tmp = target.with_name(f".{target.stem}.building{target.suffix}")  # keep the suffix: it picks Relate's layout
+    tmp = target.with_name(f".{target.stem}.building-{os.getpid()}{target.suffix}")  # keep the suffix: it picks Relate's layout
     if target.is_dir():
         raise IsADirectoryError(f"{target} is a directory; the store must be a .rl file path")
     _remove_store(tmp, ours=True)
@@ -175,8 +175,13 @@ def build(data_dir: str | Path, store: Path | None = None, log=print) -> dict:
     except BaseException:
         _remove_store(tmp, ours=True)
         raise
-    _remove_store(target)
-    os.replace(tmp, target)
+    try:  # replace in one step: readers see the old store or the new one, never none
+        for extra in target.parent.glob(target.name + ".*"):
+            extra.unlink()
+        os.replace(tmp, target)
+    except BaseException:
+        _remove_store(tmp, ours=True)
+        raise
     return {"store": str(target), **res}
 
 

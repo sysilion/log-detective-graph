@@ -23,7 +23,7 @@ TMP = Path(tempfile.mkdtemp(prefix="ldg-hardening-"))
 STORE = TMP / "hardening.rl"
 # never read a real auth.json or a key from the environment: every LLM below is a fake
 os.environ["LDG_AUTH_FILE"] = str(TMP / "no-auth.json")
-for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY"):
+for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "LDG_HOME"):
     os.environ.pop(k, None)
 
 from ldg import agent, ingest, llm, store, web  # noqa: E402
@@ -253,6 +253,8 @@ class WebTest(StoreTest):
     def test_cross_site_and_rebinding_requests_are_refused(self):
         self.assertEqual(self.req("POST", "/api/ask", {"question": "x"}, {"Origin": "http://evil.example"})[0], 403)
         self.assertEqual(self.req("POST", "/api/ask", {"question": "x"}, {"Origin": "null"})[0], 403)
+        self.assertEqual(self.req("GET", "/api/meta", headers={"Host": "[::1"})[0], 403)
+        self.assertEqual(self.req("POST", "/api/ask", {"question": "x"}, {"Origin": "http://["})[0], 403)
         self.assertEqual(self.req("GET", "/api/meta", headers={"Host": f"evil.example:{self.port}"})[0], 403)
         self.assertEqual(self.req("POST", "/api/cypher", {"query": "RETURN 1"}, {"Host": "evil.example"})[0], 403)
 
@@ -326,12 +328,15 @@ class IngestTest(unittest.TestCase):
         log = data / "logs" / "es-export-2026-12-03.jsonl"
         hit = json.loads(log.read_text().splitlines()[0])
         extra = []
-        for i, (svc, host) in enumerate([("ledger", "prod-new-01"), ("checkout", "prod-new-02"), ("checkout", None)]):
+        for i, (svc, host) in enumerate([("ledger", "prod-new-01"), ("checkout", "prod-new-02"), ("checkout", None),
+                                         ("checkout", {"name": None})]):
             h = copy.deepcopy(hit)
             h["_id"] = f"extra-{i}"
             h["_source"]["service"]["name"] = svc
             h["_source"]["log"]["level"] = "ERROR"
-            if host:
+            if isinstance(host, dict):
+                h["_source"]["host"] = host
+            elif host:
                 h["_source"]["host"] = {"name": host}
             else:
                 h["_source"].pop("host", None)
@@ -345,7 +350,7 @@ class IngestTest(unittest.TestCase):
             n = store.rows(c, "MATCH (e:LogEvent) RETURN count(e) AS n")[0]["n"]
             got = {r["id"] for r in store.rows(c, "MATCH (e:LogEvent) WHERE e.id STARTS WITH 'extra-' RETURN e.id AS id")}
         self.assertEqual(n, len(events))
-        self.assertEqual(got, {"extra-0", "extra-1", "extra-2"})
+        self.assertEqual(got, {"extra-0", "extra-1", "extra-2", "extra-3"})
         self.assertTrue(any("not in topology.json" in m for m in msgs), msgs)
 
     def test_build_without_deployed_at_and_flat_search_with_blank_lines(self):
